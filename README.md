@@ -229,3 +229,7 @@ dart test
 ```
 
 The tests run in memory, plus a few against a server on localhost. They make no calls to Shipink.
+
+## License
+
+[MIT](LICENSE)
