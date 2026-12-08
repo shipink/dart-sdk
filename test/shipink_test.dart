@@ -135,6 +135,63 @@ void main() {
       expect(api.apiCalls, isEmpty);
     });
 
+    test('a login service that is down is not an auth error', () async {
+      final api = FakeApi.always(200, oneOrder)
+        ..token = (_) => (503, '<html>Service Unavailable</html>');
+
+      final error = await thrownBy<ShipinkApiException>(
+        () => api.client().orders.get('a'),
+      );
+
+      expect(error, isNot(isA<ShipinkAuthException>()));
+      expect(error.status, 503);
+    });
+
+    test('a failing refresh is not mistaken for an expired one', () async {
+      final api = FakeApi.always(200, oneOrder);
+      final shipink = api.client();
+      await shipink.orders.get('a');
+
+      api.token = (_) => (502, '');
+      api.now = api.now.add(const Duration(hours: 2));
+      final error =
+          await thrownBy<ShipinkApiException>(() => shipink.orders.get('b'));
+      expect(error.status, 502);
+      // login, failed refresh; no second login
+      expect(api.tokenCalls, hasLength(2));
+
+      // The refresh token is still good once the service is back.
+      api.token = null;
+      await shipink.orders.get('c');
+      expect(api.tokenCalls[2].body, '{"refresh_token":"refresh-1"}');
+    });
+
+    test('a rejected refresh token is not offered again', () async {
+      final api = FakeApi.always(200, oneOrder);
+      final shipink = api.client();
+      await shipink.orders.get('a');
+
+      api.token = (_) => (401, '{"error":"invalid_grant"}');
+      api.now = api.now.add(const Duration(hours: 2));
+      await thrownBy<ShipinkAuthException>(() => shipink.orders.get('b'));
+      await thrownBy<ShipinkAuthException>(() => shipink.orders.get('c'));
+
+      // login; refresh + login; login only
+      expect(api.tokenCalls, hasLength(4));
+      expect(api.tokenCalls[3].body, contains('password'));
+    });
+
+    test('a 2xx answer that is not JSON is an error', () async {
+      final api = FakeApi.always(200, '<html>Welcome to the proxy</html>');
+
+      final error = await thrownBy<ShipinkApiException>(
+        () => api.client().carriers.list(),
+      );
+
+      expect(error.status, 200);
+      expect(error.message, contains('not JSON'));
+    });
+
     test('a token without a lifetime is still renewed', () async {
       final api = FakeApi.always(200, oneOrder)
         ..token = (_) => (200, '{"data":{"access_token":"wrapped"}}');

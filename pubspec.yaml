@@ -4,6 +4,8 @@ description: >-
   warehouses and carriers. Works in Flutter and in plain Dart.
 version: 0.1.0
 homepage: https://docs.shipink.io/api
+repository: https://github.com/shipink/dart-sdk
+issue_tracker: https://github.com/shipink/dart-sdk/issues
 
 environment:
   sdk: ^3.4.0

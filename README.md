@@ -120,7 +120,9 @@ class SecureTokenStore implements TokenStore {
   @override
   Future<StoredToken?> load(String key) async {
     final kept = await _storage.read(key: key);
-    return kept == null ? null : StoredToken.fromJson(jsonDecode(kept));
+    if (kept == null) return null;
+    final json = jsonDecode(kept);
+    return json is Map<String, dynamic> ? StoredToken.fromJson(json) : null;
   }
 
   @override

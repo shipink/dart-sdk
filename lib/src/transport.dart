@@ -222,6 +222,16 @@ class Transport {
       final failed = wrapper != null && wrapper['success'] == false;
 
       if (response.status >= 200 && response.status < 300 && !failed) {
+        if (parsed == null &&
+            !const ['', 'null'].contains(response.body.trim())) {
+          // A proxy's HTML page with a 200, for example.
+          throw ShipinkApiException(
+            response.status,
+            null,
+            'Shipink answered $path with something that is not JSON.',
+            body: _snippet(response.body),
+          );
+        }
         if (wrapper == null) return (parsed, null);
         final meta = wrapper['meta'];
         final total = meta is Map<String, dynamic> ? meta['total'] : null;
@@ -326,8 +336,9 @@ class Transport {
     if (refresh != null) {
       try {
         token = await _requestToken({'refresh_token': refresh});
-      } on ShipinkApiException {
+      } on ShipinkAuthException {
         token = null; // the refresh token expired too: full login
+        _refresh = null; // and do not offer it again
       }
     }
     token ??= await _requestToken({'username': username, 'password': password});
@@ -394,12 +405,24 @@ class Transport {
     // /token speaks OAuth: {"error": "invalid_grant", "error_description": "..."}.
     final meta = body['meta'];
     final info = meta is Map<String, dynamic> ? meta : <String, dynamic>{};
-    throw ShipinkAuthException(
+    final code = _text(body['error']) ?? _text(info['code']);
+    final message = _text(body['error_description']) ??
+        _text(info['message']) ??
+        _text(body['message']) ??
+        'Shipink login failed with HTTP ${response.status}.';
+    // Only these say the credentials were turned down. A 5xx or 429 says nothing about them.
+    if (const [400, 401, 403].contains(response.status)) {
+      throw ShipinkAuthException(
+        response.status,
+        code,
+        message,
+        body: _snippet(response.body),
+      );
+    }
+    throw ShipinkApiException(
       response.status,
-      _text(body['error']) ?? _text(info['code']),
-      _text(body['error_description']) ??
-          _text(info['message']) ??
-          'Shipink login failed with HTTP ${response.status}.',
+      code,
+      message,
       body: _snippet(response.body),
     );
   }
