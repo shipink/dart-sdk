@@ -1,0 +1,16 @@
+name: shipink
+description: >-
+  Client for the Shipink API: orders, rates, shipments and labels, tracking,
+  warehouses and carriers. Works in Flutter and in plain Dart.
+version: 0.1.0
+homepage: https://docs.shipink.io/api
+
+environment:
+  sdk: ^3.4.0
+
+dependencies:
+  http: ^1.5.0
+
+dev_dependencies:
+  lints: ^4.0.0
+  test: ^1.25.0
